@@ -1,0 +1,323 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Security & Validation Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isNonNegNumber(v) {
+      return (v is int || v is float) && v >= 0 && v <= 10000000;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidOrderStatus(status) {
+      return status in [
+        'RECIBIDO',
+        'DIAGNOSTICO',
+        'ESPERANDO_REPUESTO',
+        'EN_REPARACION',
+        'LISTO',
+        'ENTREGADO',
+        'CANCELADO'
+      ];
+    }
+
+    function isTerminalOrderStatus(status) {
+      return status in ['ENTREGADO', 'CANCELADO'];
+    }
+
+    function isValidPriority(priority) {
+      return priority in ['NORMAL', 'URGENTE'];
+    }
+
+    function isValidPartCategory(cat) {
+      return cat in [
+        'PANTALLAS',
+        'BATERIAS',
+        'PINES_CARGA',
+        'CAMARAS',
+        'FLEX_PLACAS',
+        'ACCESORIOS',
+        'HERRAMIENTAS',
+        'OTROS'
+      ];
+    }
+
+    function isValidPaymentMethod(method) {
+      return method in ['EFECTIVO', 'TARJETA', 'TRANSFERENCIA'];
+    }
+
+    function isOptionalPositiveInt(data, field, maxVal) {
+      return !(field in data) || (data[field] is int && data[field] >= 1 && data[field] <= maxVal);
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidWorkshopProfile(data, userId) {
+      return data.userId == userId &&
+        data.shopName is string && data.shopName.size() >= 1 && data.shopName.size() <= 80 &&
+        data.currency is string && data.currency.size() >= 1 && data.currency.size() <= 8 &&
+        data.defaultWarrantyDays is int && data.defaultWarrantyDays >= 0 && data.defaultWarrantyDays <= 730 &&
+        data.nextOrderNumber is int && data.nextOrderNumber >= 1 && data.nextOrderNumber <= 10000000 &&
+        isOptionalPositiveInt(data, 'nextSaleNumber', 10000000) &&
+        isOptionalString(data, 'phone', 40) &&
+        isOptionalString(data, 'address', 200) &&
+        isOptionalString(data, 'ticketFooter', 240) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCustomer(data, userId) {
+      return data.userId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.phone is string && data.phone.size() >= 1 && data.phone.size() <= 40 &&
+        isOptionalString(data, 'email', 120) &&
+        isOptionalString(data, 'notes', 500) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSupplier(data, userId) {
+      return data.userId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        isOptionalString(data, 'contactName', 100) &&
+        isOptionalString(data, 'phone', 40) &&
+        isOptionalString(data, 'email', 120) &&
+        isOptionalString(data, 'specialty', 100) &&
+        isOptionalString(data, 'notes', 400) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRepairOrder(data, userId) {
+      return data.userId == userId &&
+        data.folio is string && data.folio.size() >= 1 && data.folio.size() <= 32 &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100 &&
+        data.customerPhone is string && data.customerPhone.size() >= 1 && data.customerPhone.size() <= 40 &&
+        data.brand is string && data.brand.size() >= 1 && data.brand.size() <= 50 &&
+        data.model is string && data.model.size() >= 1 && data.model.size() <= 80 &&
+        data.issue is string && data.issue.size() >= 1 && data.issue.size() <= 500 &&
+        isValidOrderStatus(data.status) &&
+        isValidPriority(data.priority) &&
+        isNonNegNumber(data.laborCost) &&
+        isNonNegNumber(data.partsCost) &&
+        isNonNegNumber(data.totalCost) &&
+        isNonNegNumber(data.deposit) &&
+        data.deposit <= data.totalCost &&
+        data.warrantyDays is int && data.warrantyDays >= 0 && data.warrantyDays <= 730 &&
+        isOptionalString(data, 'customerId', 128) &&
+        isOptionalString(data, 'color', 40) &&
+        isOptionalString(data, 'imei', 40) &&
+        isOptionalString(data, 'lockNote', 120) &&
+        isOptionalString(data, 'physicalCondition', 400) &&
+        isOptionalString(data, 'diagnosis', 600) &&
+        isOptionalString(data, 'techNotes', 600) &&
+        isOptionalString(data, 'estimatedDelivery', 80) &&
+        isOptionalString(data, 'frontPhoto', 200000) &&
+        isOptionalString(data, 'rearPhoto', 200000) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSparePart(data, userId) {
+      return data.userId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        isValidPartCategory(data.category) &&
+        data.quantity is int && data.quantity >= 0 && data.quantity <= 100000 &&
+        data.minStock is int && data.minStock >= 0 && data.minStock <= 100000 &&
+        isNonNegNumber(data.costPrice) &&
+        isNonNegNumber(data.salePrice) &&
+        isOptionalString(data, 'sku', 60) &&
+        isOptionalString(data, 'subcategory', 60) &&
+        isOptionalString(data, 'compatibleModels', 240) &&
+        isOptionalString(data, 'supplier', 100) &&
+        isOptionalString(data, 'location', 80) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPosSale(data, userId) {
+      return data.userId == userId &&
+        data.folio is string && data.folio.size() >= 1 && data.folio.size() <= 32 &&
+        data.items is list && data.items.size() >= 1 && data.items.size() <= 50 &&
+        data.itemCount is int && data.itemCount >= 1 && data.itemCount <= 10000 &&
+        isNonNegNumber(data.totalAmount) &&
+        isValidPaymentMethod(data.paymentMethod) &&
+        (!('cashReceived' in data) || isNonNegNumber(data.cashReceived)) &&
+        (!('changeDue' in data) || isNonNegNumber(data.changeDue)) &&
+        isOptionalString(data, 'customerName', 100) &&
+        isOptionalString(data, 'customerPhone', 40) &&
+        isOptionalString(data, 'notes', 300) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().keys().hasAll(['userId', 'shopName', 'currency', 'defaultWarrantyDays', 'nextOrderNumber', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'shopName', 'phone', 'address', 'currency', 'defaultWarrantyDays', 'nextOrderNumber', 'nextSaleNumber', 'ticketFooter', 'createdAt', 'updatedAt']) &&
+        isValidWorkshopProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidWorkshopProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['shopName', 'phone', 'address', 'currency', 'defaultWarrantyDays', 'nextOrderNumber', 'nextSaleNumber', 'ticketFooter', 'updatedAt']);
+
+      allow delete: if false;
+
+      // Subcollection: Customers (PII strictly owner-scoped)
+      match /customers/{customerId} {
+        allow get: if isOwner(userId) && isValidId(customerId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(customerId) &&
+          incoming().keys().hasAll(['userId', 'name', 'phone', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'name', 'phone', 'email', 'notes', 'createdAt', 'updatedAt']) &&
+          isValidCustomer(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(customerId) &&
+          isValidCustomer(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'email', 'notes', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(customerId);
+      }
+
+      // Subcollection: Repair Orders (Terminal state locking for ENTREGADO / CANCELADO)
+      match /orders/{orderId} {
+        allow get: if isOwner(userId) && isValidId(orderId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(orderId) &&
+          incoming().keys().hasAll([
+            'userId', 'folio', 'customerName', 'customerPhone', 'brand', 'model',
+            'issue', 'status', 'priority', 'laborCost', 'partsCost', 'totalCost',
+            'deposit', 'warrantyDays', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'folio', 'customerId', 'customerName', 'customerPhone',
+            'brand', 'model', 'color', 'imei', 'lockNote', 'physicalCondition',
+            'issue', 'diagnosis', 'techNotes', 'estimatedDelivery', 'status',
+            'priority', 'laborCost', 'partsCost', 'totalCost', 'deposit',
+            'warrantyDays', 'frontPhoto', 'rearPhoto', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidRepairOrder(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(orderId) &&
+          isValidRepairOrder(incoming(), userId) &&
+          !isTerminalOrderStatus(existing().status) &&
+          incoming().userId == existing().userId &&
+          incoming().folio == existing().folio &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'customerId', 'customerName', 'customerPhone', 'brand', 'model',
+            'color', 'imei', 'lockNote', 'physicalCondition', 'issue',
+            'diagnosis', 'techNotes', 'estimatedDelivery', 'status', 'priority',
+            'laborCost', 'partsCost', 'totalCost', 'deposit', 'warrantyDays',
+            'frontPhoto', 'rearPhoto', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(orderId);
+      }
+
+      // Subcollection: Spare Parts Inventory
+      match /parts/{partId} {
+        allow get: if isOwner(userId) && isValidId(partId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(partId) &&
+          incoming().keys().hasAll(['userId', 'name', 'category', 'quantity', 'minStock', 'costPrice', 'salePrice', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'name', 'category', 'subcategory', 'sku', 'compatibleModels', 'supplier', 'location', 'quantity', 'minStock', 'costPrice', 'salePrice', 'createdAt', 'updatedAt']) &&
+          isValidSparePart(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(partId) &&
+          isValidSparePart(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'subcategory', 'sku', 'compatibleModels', 'supplier', 'location', 'quantity', 'minStock', 'costPrice', 'salePrice', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(partId);
+      }
+
+      // Subcollection: Point of Sale Transactions (immutable ledger)
+      match /sales/{saleId} {
+        allow get: if isOwner(userId) && isValidId(saleId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(saleId) &&
+          incoming().keys().hasAll(['userId', 'folio', 'items', 'itemCount', 'totalAmount', 'paymentMethod', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'folio', 'items', 'itemCount', 'totalAmount', 'paymentMethod', 'cashReceived', 'changeDue', 'customerName', 'customerPhone', 'notes', 'createdAt', 'updatedAt']) &&
+          isValidPosSale(incoming(), userId);
+
+        allow update: if false;
+
+        allow delete: if isOwner(userId) && isValidId(saleId);
+      }
+
+      // Subcollection: Suppliers (owner-scoped)
+      match /suppliers/{supplierId} {
+        allow get: if isOwner(userId) && isValidId(supplierId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(supplierId) &&
+          incoming().keys().hasAll(['userId', 'name', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'name', 'contactName', 'phone', 'email', 'specialty', 'notes', 'createdAt', 'updatedAt']) &&
+          isValidSupplier(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(supplierId) &&
+          isValidSupplier(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'contactName', 'phone', 'email', 'specialty', 'notes', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(supplierId);
+      }
+    }
+  }
+}

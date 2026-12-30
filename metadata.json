@@ -1,0 +1,6 @@
+{
+  "name": "CelFix",
+  "description": "Control y gestión de un taller de reparaciones de celulares: órdenes, clientes, inventario de repuestos y caja.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

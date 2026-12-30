@@ -1,0 +1,170 @@
+{
+  "entities": {
+    "WorkshopProfile": {
+      "title": "WorkshopProfile",
+      "description": "Configuración y perfil del taller de reparaciones propiedad del usuario.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID del propietario en Firebase Auth." },
+        "shopName": { "type": "string", "description": "Nombre comercial del taller." },
+        "phone": { "type": "string", "description": "Teléfono de contacto del taller." },
+        "address": { "type": "string", "description": "Dirección física del taller." },
+        "currency": { "type": "string", "description": "Símbolo de moneda (ej. $, Q, S/, €)." },
+        "defaultWarrantyDays": { "type": "integer", "description": "Días de garantía predeterminados." },
+        "nextOrderNumber": { "type": "integer", "description": "Contador consecutivo para folios de orden." },
+        "nextSaleNumber": { "type": "integer", "description": "Contador consecutivo opcional para folios de venta POS." },
+        "ticketFooter": { "type": "string", "description": "Mensaje de pie para comprobantes compartidos." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Fecha de creación (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Última actualización (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "shopName", "currency", "defaultWarrantyDays", "nextOrderNumber", "createdAt", "updatedAt"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Cliente registrado en el taller de reparaciones.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID del propietario." },
+        "name": { "type": "string", "description": "Nombre completo del cliente." },
+        "phone": { "type": "string", "description": "Número telefónico del cliente." },
+        "email": { "type": "string", "description": "Correo electrónico opcional." },
+        "notes": { "type": "string", "description": "Notas adicionales del cliente." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Fecha de creación (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Última actualización (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "name", "phone", "createdAt", "updatedAt"]
+    },
+    "RepairOrder": {
+      "title": "RepairOrder",
+      "description": "Orden de servicio y reparación de un dispositivo móvil.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID del propietario." },
+        "folio": { "type": "string", "description": "Código legible de la orden (ej. ORD-0001)." },
+        "customerId": { "type": "string", "description": "ID opcional del cliente asociado." },
+        "customerName": { "type": "string", "description": "Nombre del cliente." },
+        "customerPhone": { "type": "string", "description": "Teléfono del cliente." },
+        "brand": { "type": "string", "description": "Marca del celular." },
+        "model": { "type": "string", "description": "Modelo del celular." },
+        "color": { "type": "string", "description": "Color del equipo." },
+        "imei": { "type": "string", "description": "IMEI o número de serie." },
+        "lockNote": { "type": "string", "description": "Nota de patrón o código de desbloqueo para pruebas." },
+        "physicalCondition": { "type": "string", "description": "Estado estético y físico al ingresar." },
+        "issue": { "type": "string", "description": "Falla reportada por el cliente." },
+        "diagnosis": { "type": "string", "description": "Diagnóstico técnico del taller." },
+        "techNotes": { "type": "string", "description": "Observaciones y repuestos utilizados." },
+        "estimatedDelivery": { "type": "string", "description": "Plazo estimado de entrega." },
+        "status": {
+          "type": "string",
+          "enum": ["RECIBIDO", "DIAGNOSTICO", "ESPERANDO_REPUESTO", "EN_REPARACION", "LISTO", "ENTREGADO", "CANCELADO"],
+          "description": "Estado actual de la orden."
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["NORMAL", "URGENTE"],
+          "description": "Nivel de prioridad de atención."
+        },
+        "laborCost": { "type": "number", "description": "Costo de mano de obra." },
+        "partsCost": { "type": "number", "description": "Costo de repuestos." },
+        "totalCost": { "type": "number", "description": "Costo total de la reparación." },
+        "deposit": { "type": "number", "description": "Abono o adelanto recibido." },
+        "warrantyDays": { "type": "integer", "description": "Días de garantía otorgados." },
+        "frontPhoto": { "type": "string", "description": "Foto frontal del equipo comprimida en JPEG Base64 (opcional)." },
+        "rearPhoto": { "type": "string", "description": "Foto trasera del equipo comprimida en JPEG Base64 (opcional)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Fecha de ingreso (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Última actualización (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "folio", "customerName", "customerPhone", "brand", "model", "issue", "status", "priority", "laborCost", "partsCost", "totalCost", "deposit", "warrantyDays", "createdAt", "updatedAt"]
+    },
+    "SparePart": {
+      "title": "SparePart",
+      "description": "Repuesto, refacción o accesorio en el inventario del taller.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID del propietario." },
+        "name": { "type": "string", "description": "Nombre descriptivo del repuesto." },
+        "category": {
+          "type": "string",
+          "enum": ["PANTALLAS", "BATERIAS", "PINES_CARGA", "CAMARAS", "FLEX_PLACAS", "ACCESORIOS", "HERRAMIENTAS", "OTROS"],
+          "description": "Categoría del inventario."
+        },
+        "subcategory": { "type": "string", "description": "Subcategoría opcional (ej. SIM, Cables, Cargadores, Fundas, Micas)." },
+        "sku": { "type": "string", "description": "Código interno o SKU." },
+        "compatibleModels": { "type": "string", "description": "Modelos de celulares compatibles." },
+        "supplier": { "type": "string", "description": "Nombre del proveedor." },
+        "location": { "type": "string", "description": "Ubicación física en gaveta o estante." },
+        "quantity": { "type": "integer", "description": "Unidades disponibles en stock." },
+        "minStock": { "type": "integer", "description": "Umbral mínimo para alerta de reposición." },
+        "costPrice": { "type": "number", "description": "Precio de compra o costo unitario." },
+        "salePrice": { "type": "number", "description": "Precio sugerido de venta o instalación." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Fecha de registro (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Última actualización (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "name", "category", "quantity", "minStock", "costPrice", "salePrice", "createdAt", "updatedAt"]
+    },
+    "PosSale": {
+      "title": "PosSale",
+      "description": "Venta realizada desde el punto de venta de accesorios y stock.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID del propietario." },
+        "folio": { "type": "string", "description": "Folio legible de venta (ej. VTA-0001)." },
+        "items": { "type": "array", "description": "Lista de artículos vendidos con cantidad y precio unitario." },
+        "itemCount": { "type": "integer", "description": "Cantidad total de unidades vendidas." },
+        "totalAmount": { "type": "number", "description": "Monto total de la venta." },
+        "paymentMethod": { "type": "string", "enum": ["EFECTIVO", "TARJETA", "TRANSFERENCIA"], "description": "Método de pago." },
+        "cashReceived": { "type": "number", "description": "Efectivo recibido opcional." },
+        "changeDue": { "type": "number", "description": "Cambio entregado opcional." },
+        "customerName": { "type": "string", "description": "Nombre opcional del cliente." },
+        "customerPhone": { "type": "string", "description": "Teléfono opcional para envío de comprobante." },
+        "notes": { "type": "string", "description": "Notas opcionales de la venta." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Fecha de venta (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Última actualización (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "folio", "items", "itemCount", "totalAmount", "paymentMethod", "createdAt", "updatedAt"]
+    },
+    "Supplier": {
+      "title": "Supplier",
+      "description": "Proveedor de repuestos, SIM, cables y accesorios del taller.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID del propietario." },
+        "name": { "type": "string", "description": "Nombre comercial del proveedor." },
+        "contactName": { "type": "string", "description": "Persona de contacto opcional." },
+        "phone": { "type": "string", "description": "Teléfono o WhatsApp del proveedor." },
+        "email": { "type": "string", "description": "Correo electrónico opcional." },
+        "specialty": { "type": "string", "description": "Línea principal (ej. Pantallas, SIM, Cables)." },
+        "notes": { "type": "string", "description": "Condiciones de compra, tiempos de entrega o notas." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Fecha de registro (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Última actualización (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "name", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/WorkshopProfile" },
+      "description": "Perfil y configuración del taller de cada cuenta autenticada."
+    },
+    "/users/{userId}/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Directorio privado de clientes del taller."
+    },
+    "/users/{userId}/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/RepairOrder" },
+      "description": "Órdenes de reparación del taller con bloqueo en estados terminales."
+    },
+    "/users/{userId}/parts/{partId}": {
+      "schema": { "$ref": "#/entities/SparePart" },
+      "description": "Inventario privado de repuestos y accesorios del taller."
+    },
+    "/users/{userId}/sales/{saleId}": {
+      "schema": { "$ref": "#/entities/PosSale" },
+      "description": "Historial inmutable de ventas del punto de venta."
+    },
+    "/users/{userId}/suppliers/{supplierId}": {
+      "schema": { "$ref": "#/entities/Supplier" },
+      "description": "Directorio privado de proveedores del taller."
+    }
+  }
+}
